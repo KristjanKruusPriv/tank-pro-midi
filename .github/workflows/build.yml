@@ -1,5 +1,13 @@
 name: Build CLAP
-on: [push, workflow_dispatch]
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      publish:
+        type: boolean
+        default: false
+        description: Publish v2.0.1 after all platforms pass
 permissions:
   contents: read
 jobs:
@@ -23,6 +31,10 @@ jobs:
         run: ./plugin/build.ps1 -Test
       - if: runner.os != 'Windows'
         run: bash plugin/build.sh
+      - if: runner.os == 'Linux'
+        run: TP_TEST_GUI=1 xvfb-run -a ./build/test
+      - if: runner.os == 'macOS'
+        run: TP_TEST_GUI=1 ./build/test
       - name: Load CLAP binary and check extensions
         run: python3 plugin/smoke.py
       - name: Package
@@ -42,3 +54,32 @@ jobs:
         with:
           name: TankProMIDI-${{ matrix.platform }}
           path: TankProMIDI-*.zip
+  release:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - name: Publish verified packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          for package in TankProMIDI-{Windows-x64,Ubuntu-x86_64,macOS-universal}.zip; do
+            unzip -tq "$package"
+          done
+          sha256sum *.zip > SHA256SUMS.txt
+          cat > notes.md <<'END'
+          Control the Tank Pro from REAPER with note scenes, 653 automation lanes, pedal feedback, setlists and capture. Extract the archive and install the .clap file or bundle in your user plug-in folder.
+
+          * **Windows x64** — `%LOCALAPPDATA%\Programs\Common\CLAP`
+          * **Ubuntu x86-64** — `~/.clap`. Requires X11 or XWayland, ALSA, Cairo and Zenity. Built on Ubuntu 22.04.
+          * **macOS 11+ universal** — `~/Library/Audio/Plug-Ins/CLAP`. Copy the whole bundle. Ad-hoc signed, without Apple notarization.
+
+          Windows has been tested with firmware 40. Hardware support on Ubuntu and macOS is experimental. Save unsaved pedal changes before switching presets. See the included README for routing and setup.
+          END
+          gh release create v2.0.1 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Tank Pro MIDI 2.0.1" --notes-file notes.md *.zip SHA256SUMS.txt

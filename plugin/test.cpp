@@ -1,6 +1,63 @@
 #include "tank_midi.cpp"
 #include <cassert>
+#ifndef _WIN32
+static void testEditor(){
+    clap_host_t host{};
+    host.get_extension=[](const clap_host_t*,const char*)->const void*{return nullptr;};
+    host.request_callback=[](const clap_host_t*){};
+    Plugin x(&host);
+    x.api.plugin_data=&x;
+    auto p=&x.api;
+    clap_window_t parent{};
+    parent.api=platform;
+#ifdef __APPLE__
+    [NSApplication sharedApplication];
+    auto view=[[NSView alloc] initWithFrame:NSMakeRect(0,0,W,H)];
+    parent.cocoa=(__bridge void*)view;
+#else
+    auto display=XOpenDisplay(nullptr);
+    assert(display);
+    parent.x11=DefaultRootWindow(display);
+#endif
+    assert(gui.create(p,platform,false));
+    assert(gui.set_parent(p,&parent));
+    assert(gui.show(p));
+    names::Snapshot rig;
+    rig.state=16;rig.models[2]=15;rig.values[2][0]=-3;
+    for(int i=0;i<10;i++)rig.order[i]=i;
+    names::publish(rig);
+    for(int i=0;i<6;i++){
+        pointerEvent(x,1,190+i*94,35,false,false);
+        pointerEvent(x,2,190+i*94,35,false,false);
+        pump(x);
+        assert(x.tab==i);
+#ifdef __APPLE__
+        NSImage* image=[[NSImage alloc] initWithSize:NSMakeSize(W,H)];
+        [image lockFocusFlipped:YES];
+        [x.hwnd->view drawRect:NSMakeRect(0,0,W,H)];
+        [image unlockFocus];
+#else
+        XSync(x.hwnd->display,False);
+#endif
+    }
+    assert(x.fromPedal(2)==pitch(-3));
+    assert(gui.hide(p));
+    gui.destroy(p);
+#ifndef __APPLE__
+    XCloseDisplay(display);
+#endif
+}
+#endif
 int main(){
+#ifndef _WIN32
+    if(std::getenv("TP_TEST_GUI")){
+#ifdef __APPLE__
+        @autoreleasepool {testEditor();}
+#else
+        testEditor();
+#endif
+    }
+#endif
     for(int b=0;b<10;b++)for(int m=0;m<catalog[b].count;m++){
         auto& model=catalog[b].models[m];
         for(int k=0;k<model.count;k++){

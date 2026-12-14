@@ -137,11 +137,17 @@ struct Reader {
 static void run(){
     uint64_t next=0;
     int failures=0;
+    std::unique_ptr<Reader> reader;
     while(!stopEvent){
         bool watching=GetTickCount64()<watchUntil;
         try{
-            Reader r;
-            if(!r.open()||!r.identify())throw std::runtime_error("No pedal");
+            if(!reader){
+                reader=std::make_unique<Reader>();
+                if(!reader->open()||!reader->identify())throw std::runtime_error("No pedal");
+                next=0;
+            }
+            auto& r=*reader;
+            if(!watching&&!r.identify())throw std::runtime_error("Disconnected");
             if(watching){
                 Snapshot s;s.state=r.status(s);
                 if(s.state<0)throw std::runtime_error("No feedback");
@@ -157,7 +163,7 @@ static void run(){
                     for(auto h:hosts)h->request_callback(h);
                 }
             }
-        }catch(...){if(++failures>=3){publish({});next=0;}}
+        }catch(...){reader.reset();if(++failures>=3){publish({});next=0;}}
         for(int i=0;i<(watching&&failures<3?6:90)&&!stopEvent;i++){
             std::this_thread::sleep_for(std::chrono::milliseconds(20));
             if(!watching&&GetTickCount64()<watchUntil)break;
@@ -184,13 +190,14 @@ static void stop(const clap_host_t* host){
     }
     if(worker.joinable())worker.join();
 }
-static void update(const clap_host_t* host,List& result){
+static bool update(const clap_host_t* host,List& result){
     {
         std::lock_guard guard(lock);
-        if(!memcmp(result,latest,sizeof(result)))return;
+        if(!memcmp(result,latest,sizeof(result)))return false;
         memcpy(result,latest,sizeof(result));
     }
     auto params=static_cast<const clap_host_params_t*>(host->get_extension(host,CLAP_EXT_PARAMS));
     if(params)params->rescan(host,CLAP_PARAM_RESCAN_TEXT);
+    return true;
 }
 }

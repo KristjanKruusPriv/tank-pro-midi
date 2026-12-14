@@ -1109,17 +1109,16 @@ static const clap_plugin_factory_t factory={
             [](P p){self(p).queued=0;self(p).tail=self(p).head.load();},
             [](P p,const clap_process_t* process){return self(p).process(process);},extension,[](P p){
                 auto& plugin=self(p);
-                #ifndef _WIN32
-                if(plugin.hwnd)pump(plugin);
-#endif
-                #ifdef _WIN32
+#ifdef _WIN32
                 plugin.labelsDirty=true;
-#else
-                if(!plugin.hwnd||!plugin.hwnd->shown)plugin.labelsDirty=true;
-#endif
                 names::update(plugin.host,plugin.presetNames);
-                #ifdef _WIN32
                 if(plugin.hwnd)InvalidateRect(plugin.hwnd,nullptr,FALSE);
+#else
+                if(names::update(plugin.host,plugin.presetNames)){
+                    plugin.labelsDirty=true;
+                    InvalidateRect(plugin.hwnd,nullptr,false);
+                }
+                if(plugin.hwnd)pump(plugin);
 #endif
             }};
         return &x->api;
