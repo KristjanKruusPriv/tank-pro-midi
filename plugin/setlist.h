@@ -15,7 +15,7 @@ static std::string utf8(const wstring& s){
     int size=WideCharToMultiByte(CP_UTF8,0,s.c_str(),-1,out.data(),int(out.size()),nullptr,nullptr);
     out.resize(size?size-1:0);return out;
 }
-static wstring wide(const std::string& s){
+static wstring toWide(const std::string& s){
     wstring out(s.size()+1,0);
     int size=MultiByteToWideChar(CP_UTF8,0,s.c_str(),-1,out.data(),int(out.size()));
     out.resize(size?size-1:0);return out;
@@ -57,13 +57,13 @@ struct Setlist {
             if(!j.at("favorites").is_array()||j.at("favorites").size()>laneCount)return false;
             for(auto& v:j.at("favorites"))stars.push_back(integer(v,0,laneCount-1));
             for(auto& row:j.at("songs")){
-                Song song;song.title=wide(row.at("title").get<std::string>());
+                Song song;song.title=toWide(row.at("title").get<std::string>());
                 if(song.title.empty()||song.title.size()>48||!row.at("notes").is_array())return false;
                 for(auto& item:row.at("notes")){
                     int n=integer(item.at("note"),0,127);
                     auto& scene=song.scenes[n];
                     if(!scene.steps.empty()||!item.at("steps").is_array()||item.at("steps").empty()||item.at("steps").size()>16)return false;
-                    scene.title=wide(item.at("name").get<std::string>());
+                    scene.title=toWide(item.at("name").get<std::string>());
                     if(scene.title.size()>48)return false;
                     for(auto& st:item.at("steps")){
                         int a=integer(st.at("action"),1,(parameterFlag<<1)-1);

@@ -37,7 +37,7 @@ static uint64_t GetTickCount64(){
 static std::string utf8(const std::wstring& s){
     return std::wstring_convert<std::codecvt_utf8<wchar_t>>{}.to_bytes(s);
 }
-static std::wstring wide(const std::string& s){
+static std::wstring toWide(const std::string& s){
     try{return std::wstring_convert<std::codecvt_utf8<wchar_t>>{}.from_bytes(s);}
     catch(...){return {};}
 }
@@ -52,6 +52,6 @@ static bool IsWindowVisible(HWND);
 #ifndef FALSE
 #define FALSE false
 #endif
-struct Pen{ARGB color;int width;};
+struct Pen{ARGB color;int width;Pen(ARGB c,int w):color(c),width(w){}};
 struct Graphics;
 struct ImageAsset{};

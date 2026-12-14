@@ -12,7 +12,7 @@ static bool ask(Plugin&,wstring title,wstring& value){
     field.stringValue=nsText(value);box.accessoryView=field;
     box.window.initialFirstResponder=field;
     if([box runModal]!=NSAlertFirstButtonReturn)return false;
-    value=wide(field.stringValue.UTF8String).substr(0,48);return true;
+    value=toWide(field.stringValue.UTF8String).substr(0,48);return true;
 }
 static bool confirm(Plugin&,const wchar_t* question){
     auto box=prompt(question);
@@ -60,7 +60,7 @@ static bool dialog(std::vector<std::string> args,std::string& value){
 static bool ask(Plugin&,wstring title,wstring& value){
     std::string result;
     if(!dialog({"--entry","--title=Tank Pro MIDI","--text="+utf8(title),"--entry-text="+utf8(value)},result))return false;
-    value=wide(result).substr(0,48);return true;
+    value=toWide(result).substr(0,48);return true;
 }
 static bool confirm(Plugin&,const wchar_t* question){
     std::string result;

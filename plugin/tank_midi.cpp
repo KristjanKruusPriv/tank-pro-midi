@@ -134,7 +134,7 @@ wstring wire(int a){
 }
 wstring presetName(const names::List& names,int pc){
 #ifndef _WIN32
-    return wide(names[pc]);
+    return toWide(names[pc]);
 #else
     wchar_t result[36]{};
     MultiByteToWideChar(CP_UTF8,0,names[pc],-1,result,36);
@@ -893,7 +893,7 @@ static void tick(Plugin& x,HWND h){
             char port[256]{};
             if(output<0)route=L"No direct MIDI output. Check track sends or select a hardware output.";
             else if(r.get<bool(*)(int,char*,int)>("GetMIDIOutputName")(output>>5,port,256))
-                route=L"Output   /   "+wide(port)+L"      ·      Use USB-Midi for parameter edits.";
+                route=L"Output   /   "+toWide(port)+L"      ·      Use USB-Midi for parameter edits.";
             else route=L"MIDI output unavailable. Check REAPER preferences.";
         }
         if(route!=x.route){x.route=route;refresh=true;}

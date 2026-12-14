@@ -23,6 +23,8 @@ jobs:
         run: ./plugin/build.ps1 -Test
       - if: runner.os != 'Windows'
         run: bash plugin/build.sh
+      - name: Load CLAP binary and check extensions
+        run: python3 plugin/smoke.py
       - name: Package
         shell: bash
         run: |
@@ -31,7 +33,11 @@ jobs:
           cp build/clap-sdk/LICENSE package/LICENSE-CLAP
           cp build/json-sdk/LICENSE.MIT package/LICENSE-JSON
           if test -f build/rtmidi/LICENSE; then cp build/rtmidi/LICENSE package/LICENSE-RtMidi; fi
-          python3 -m zipfile -c "TankProMIDI-${{ matrix.platform }}.zip" package/*
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            python -m zipfile -c "TankProMIDI-${{ matrix.platform }}.zip" package/*
+          else
+            (cd package && zip -rq "../TankProMIDI-${{ matrix.platform }}.zip" .)
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: TankProMIDI-${{ matrix.platform }}
