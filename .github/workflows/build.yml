@@ -1,0 +1,38 @@
+name: Build CLAP
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            platform: Ubuntu-x86_64
+          - os: macos-15
+            platform: macOS-universal
+          - os: windows-2022
+            platform: Windows-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y libx11-dev libcairo2-dev libasound2-dev xvfb
+      - if: runner.os == 'Windows'
+        run: ./plugin/build.ps1 -Test
+      - if: runner.os != 'Windows'
+        run: bash plugin/build.sh
+      - name: Package
+        shell: bash
+        run: |
+          mkdir package
+          cp -R dist/TankProMIDI.clap README.md examples package/
+          cp build/clap-sdk/LICENSE package/LICENSE-CLAP
+          cp build/json-sdk/LICENSE.MIT package/LICENSE-JSON
+          if test -f build/rtmidi/LICENSE; then cp build/rtmidi/LICENSE package/LICENSE-RtMidi; fi
+          python3 -m zipfile -c "TankProMIDI-${{ matrix.platform }}.zip" package/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TankProMIDI-${{ matrix.platform }}
+          path: TankProMIDI-*.zip
